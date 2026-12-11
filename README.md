@@ -54,3 +54,12 @@ Bu bir başlangıç sürümüdür; herkese açık kullanıma açmadan önce:
 - `public/index.html`: Arayüz
 - `public/style.css`: Tasarım
 - `public/app.js`: WebRTC istemci kodu
+
+
+## Kamera açılmıyorsa
+
+- Siteyi `http://localhost:3000` veya HTTPS üzerinden aç; HTML dosyasına çift tıklama.
+- Chrome site ayarlarında Kamera ve Mikrofon izinlerini kontrol et.
+- Kamera başka bir programda (Zoom, Teams, OBS vb.) açıksa kapat.
+- Yeni sürüm, mikrofon izni verilmemiş olsa bile kamerayı tek başına açmayı dener.
+- Tarayıcı konsolunda (F12 → Console) görünen hata ayrıntıları tanı koymaya yardımcı olur.

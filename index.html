@@ -1,1 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10131b">
+  <title>Kaynaşalım — Görüntülü Sohbet</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="brand" href="#"><span class="brand-mark">K</span> kaynaşalım</a>
+      <span class="secure"><i></i> Bağlantı hazır</span>
+    </header>
 
+    <section class="intro">
+      <div>
+        <p class="eyebrow">YENİ İNSANLARLA TANIŞ</p>
+        <h1>Bir merhaba,<br><em>yeni bir sohbet.</em></h1>
+        <p class="sub">Dünyanın farklı yerlerinden insanlarla canlı görüntülü sohbet et.</p>
+      </div>
+      <div class="status-pill"><span class="pulse"></span><span id="status">Sohbete başlamak için hazır</span></div>
+    </section>
+
+    <section class="workspace">
+      <div class="video-area">
+        <div class="video-card remote-card">
+          <video id="remoteVideo" autoplay playsinline></video>
+          <div class="video-placeholder" id="remotePlaceholder">
+            <div class="avatar">?</div>
+            <strong>Yeni biriyle tanış</strong>
+            <span>Bağlantı kurulduğunda burada görünecek</span>
+          </div>
+          <span class="video-label">Karşı taraf</span>
+        </div>
+        <div class="video-card local-card">
+          <video id="localVideo" autoplay muted playsinline></video>
+          <div class="local-placeholder" id="localPlaceholder">Kameran</div>
+          <span class="video-label">Sen</span>
+        </div>
+        <div class="controls">
+          <button id="micBtn" class="control-btn" disabled title="Mikrofon"><span>🎙</span><small>Mikrofon</small></button>
+          <button id="cameraBtn" class="control-btn" disabled title="Kamera"><span>📷</span><small>Kamera</small></button>
+          <button id="nextBtn" class="control-btn next" disabled title="Sonraki kişi"><span>↻</span><small>Sonraki</small></button>
+          <button id="endBtn" class="control-btn end" disabled title="Sohbeti bitir"><span>×</span><small>Bitir</small></button>
+        </div>
+        <button id="startBtn" class="start-btn">📹 &nbsp; Görüntülü sohbete başla</button>
+        <p class="permission-note">Başlamak için kamera ve mikrofon izni vermen gerekir.</p>
+      </div>
+
+      <aside class="chat-panel">
+        <div class="chat-heading"><div><strong>Mesajlar</strong><span>Karşı tarafla yazış</span></div><span class="chat-icon">✉</span></div>
+        <div id="messages" class="messages">
+          <div class="system-message">Sohbet başladığında mesajlar burada görünür.</div>
+        </div>
+        <form id="chatForm" class="chat-form">
+          <input id="messageInput" type="text" maxlength="1000" placeholder="Bir mesaj yaz..." autocomplete="off" disabled>
+          <button id="sendBtn" type="submit" disabled aria-label="Gönder">➤</button>
+        </form>
+        <p class="chat-foot">Saygılı ol, güvenli sohbet et.</p>
+      </aside>
+    </section>
+    <footer>Kaynaşalım · İnsanları bir araya getirir.</footer>
+  </main>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
