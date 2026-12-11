@@ -1,15 +1,20 @@
+
 const socket = io();
-const $ = (id) => document.getElementById(id);
+
+const $ = id => document.getElementById(id);
+
 const localVideo = $("localVideo");
 const remoteVideo = $("remoteVideo");
 const localPlaceholder = $("localPlaceholder");
 const remotePlaceholder = $("remotePlaceholder");
+
 const statusText = $("status");
 const startBtn = $("startBtn");
 const nextBtn = $("nextBtn");
 const endBtn = $("endBtn");
 const micBtn = $("micBtn");
 const cameraBtn = $("cameraBtn");
+
 const chatForm = $("chatForm");
 const messageInput = $("messageInput");
 const sendBtn = $("sendBtn");
@@ -18,81 +23,109 @@ const messages = $("messages");
 let localStream = null;
 let peer = null;
 let matched = false;
-let queued = false;
-let makingOffer = false;
 let micOn = true;
 let cameraOn = true;
 
 const rtcConfig = {
-  iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" }
+  ]
 };
 
-function setStatus(text) { statusText.textContent = text; }
+function setStatus(text) {
+  statusText.textContent = text;
+}
+
 function addMessage(text, mine = false, system = false) {
-  if (messages.querySelector(".system-message")) messages.innerHTML = "";
-  const el = document.createElement("div");
-  el.className = system ? "system-message" : `message${mine ? " mine" : ""}`;
-  el.textContent = text;
-  messages.appendChild(el);
+  if (messages.querySelector(".system-message")) {
+    messages.innerHTML = "";
+  }
+
+  const div = document.createElement("div");
+
+  div.className = system
+    ? "system-message"
+    : mine ? "message mine" : "message";
+
+  div.textContent = text;
+
+  messages.appendChild(div);
   messages.scrollTop = messages.scrollHeight;
 }
+
 function resetChat(text) {
   messages.innerHTML = "";
   addMessage(text, false, true);
 }
-function setChatEnabled(enabled) {
+
+function enableChat(enabled) {
   messageInput.disabled = !enabled;
   sendBtn.disabled = !enabled;
 }
+
 async function getMedia() {
-  // Kamera API'si yalnızca güvenli bağlamlarda çalışır (HTTPS veya localhost).
-  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-    throw new Error("Tarayıcı kamera erişimini engelliyor. Siteyi HTTPS üzerinden veya bilgisayarında http://localhost:3000 adresinden aç.");
-  }
+  try {
+    if (!window.isSecureContext ||
+        !navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+      throw new Error(
+        "Kamera için HTTPS veya localhost kullanmalısın."
+      );
+    }
 
-  if (!localStream) {
-    let videoStream;
+    // Kamerayı aç
+    const videoStream = await navigator.mediaDevices.getUserMedia({
+      video: true,
+      audio: false
+    });
 
-    // Önce kamera + mikrofonu birlikte dene.
+    localStream = videoStream;
+
+    // Mikrofonu ayrı aç
     try {
-      localStream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-        audio: { echoCancellation: true, noiseSuppression: true }
+      const audioStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: false
       });
-    } catch (firstError) {
-      // Mikrofon bulunamaması/izninin kapalı olması kameranın da açılmasını engellemesin.
-      try {
-        videoStream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: "user" },
-          audio: false
-        });
-        localStream = videoStream;
-        setStatus("Kamera açık. Mikrofon izni verilmediği için sessiz moddasın.");
-      } catch (cameraError) {
-        const errors = {
-          NotAllowedError: "Kamera izni reddedildi. Chrome adres çubuğundaki site ayarlarından Kamera iznini İzin ver yap.",
-          PermissionDeniedError: "Kamera izni reddedildi. Tarayıcı site ayarlarından kamera erişimine izin ver.",
-          NotFoundError: "Bilgisayarda kullanılabilir kamera bulunamadı. Kameranın bağlı olduğundan emin ol.",
-          DevicesNotFoundError: "Bilgisayarda kullanılabilir kamera bulunamadı.",
-          NotReadableError: "Kamera başka bir uygulama tarafından kullanılıyor olabilir. Zoom, Teams veya Kamera uygulamasını kapatıp tekrar dene.",
-          TrackStartError: "Kamera başlatılamadı. Başka uygulamaları kapatıp tekrar dene.",
-          OverconstrainedError: "Kamera istenen görüntü ayarlarını desteklemiyor. Kamera ayarlarını kontrol et."
-        };
-        throw new Error(errors[cameraError.name] || errors[firstError.name] || `Kamera açılamadı: ${cameraError.message || cameraError.name}`);
-      }
+
+      audioStream.getAudioTracks().forEach(track => {
+        localStream.addTrack(track);
+      });
+
+    } catch (error) {
+      console.warn("Mikrofon açılamadı:", error);
+      setStatus("Kamera açık, mikrofon kullanılamıyor.");
     }
 
     localVideo.srcObject = localStream;
     localVideo.muted = true;
     localVideo.autoplay = true;
     localVideo.playsInline = true;
+
     localVideo.style.display = "block";
     localPlaceholder.style.display = "none";
-    try { await localVideo.play(); } catch (playError) {
-      console.warn("Önizleme otomatik oynatılamadı:", playError);
+
+    await localVideo.play();
+
+    console.log("KAMERA AÇILDI");
+
+  } catch (error) {
+    console.error("KAMERA HATASI:", error);
+
+    if (error.name === "NotAllowedError") {
+      alert("Kamera izni reddedildi. Chrome ayarlarından izin ver.");
+    } else if (error.name === "NotFoundError") {
+      alert("Bilgisayarda kamera bulunamadı.");
+    } else if (error.name === "NotReadableError") {
+      alert("Kamera başka bir uygulama tarafından kullanılıyor.");
+    } else {
+      alert("Kamera hatası: " + error.message);
     }
+
+    throw error;
   }
 }
+
 function closePeer() {
   if (peer) {
     peer.ontrack = null;
@@ -100,155 +133,271 @@ function closePeer() {
     peer.close();
     peer = null;
   }
+
   remoteVideo.srcObject = null;
   remoteVideo.style.display = "none";
   remotePlaceholder.style.display = "flex";
 }
+
 function createPeer() {
   closePeer();
+
   peer = new RTCPeerConnection(rtcConfig);
-  localStream.getTracks().forEach(track => peer.addTrack(track, localStream));
-  peer.ontrack = (event) => {
+
+  localStream.getTracks().forEach(track => {
+    peer.addTrack(track, localStream);
+  });
+
+  peer.ontrack = event => {
     remoteVideo.srcObject = event.streams[0];
     remoteVideo.style.display = "block";
     remotePlaceholder.style.display = "none";
   };
-  peer.onicecandidate = (event) => {
-    if (event.candidate) socket.emit("signal", { type: "ice", candidate: event.candidate });
-  };
-  peer.onconnectionstatechange = () => {
-    if (peer && ["failed", "disconnected"].includes(peer.connectionState)) {
-      setStatus("Bağlantı koptu. Sonraki kişiyi deneyebilirsin.");
+
+  peer.onicecandidate = event => {
+    if (event.candidate) {
+      socket.emit("signal", {
+        type: "ice",
+        candidate: event.candidate
+      });
     }
   };
+
+  peer.onconnectionstatechange = () => {
+    if (peer &&
+        ["failed", "disconnected"].includes(peer.connectionState)) {
+      setStatus("Bağlantı kesildi.");
+    }
+  };
+
   return peer;
 }
+
 async function startSearch() {
   startBtn.disabled = true;
-  startBtn.textContent = "Kamera hazırlanıyor...";
+  startBtn.textContent = "Kamera açılıyor...";
+
   try {
     await getMedia();
-    micBtn.disabled = cameraBtn.disabled = false;
-    nextBtn.disabled = endBtn.disabled = false;
-    setChatEnabled(false);
+
+    micBtn.disabled = false;
+    cameraBtn.disabled = false;
+    nextBtn.disabled = false;
+    endBtn.disabled = false;
+
+    enableChat(false);
+
     closePeer();
+
     matched = false;
-    queued = true;
+
     resetChat("Sana uygun biri aranıyor...");
-    setStatus("Yeni biri aranıyor");
-    startBtn.textContent = "🔎 Birisi aranıyor...";
+    setStatus("Yeni biri aranıyor...");
+
+    startBtn.textContent = "Birisi aranıyor...";
+
     socket.emit("find-partner");
-  } catch (err) {
-    console.error("Kamera başlatma hatası:", err);
-    setStatus(err.message || "Kamera açılamadı. Tarayıcı izinlerini kontrol et.");
+
+  } catch (error) {
     startBtn.disabled = false;
-    startBtn.textContent = "📹 Görüntülü sohbete başla";
+    startBtn.textContent = "Görüntülü sohbete başla";
+    setStatus("Kamera açılamadı.");
   }
 }
-async function onMatched({ initiator }) {
-  queued = false;
+
+async function onMatched(data) {
   matched = true;
-  setStatus("Bir kişiyle eşleştin");
-  startBtn.textContent = "✓ Sohbet başladı";
+
+  setStatus("Bir kişiyle eşleştin!");
+
+  startBtn.textContent = "Sohbet başladı";
   startBtn.disabled = true;
-  setChatEnabled(true);
+
+  enableChat(true);
+
   resetChat("Bağlantı kuruluyor. Merhaba de!");
+
   createPeer();
-  if (initiator) {
+
+  if (data.initiator) {
     try {
-      makingOffer = true;
       const offer = await peer.createOffer();
+
       await peer.setLocalDescription(offer);
-      socket.emit("signal", { type: "offer", description: peer.localDescription });
-    } catch (e) {
-      setStatus("Bağlantı kurulamadı. Sonraki kişiyi deneyebilirsin.");
-    } finally { makingOffer = false; }
+
+      socket.emit("signal", {
+        type: "offer",
+        description: peer.localDescription
+      });
+
+    } catch (error) {
+      console.error("Offer hatası:", error);
+    }
   }
 }
+
 socket.on("waiting", () => {
-  queued = true;
   setStatus("Uygun biri bekleniyor...");
-  startBtn.textContent = "⏳ Birisi bekleniyor...";
+  startBtn.textContent = "Birisi bekleniyor...";
 });
+
 socket.on("matched", onMatched);
-socket.on("signal", async (data) => {
+
+socket.on("signal", async data => {
   if (!peer || !matched) return;
+
   try {
     if (data.type === "offer") {
       await peer.setRemoteDescription(data.description);
+
       const answer = await peer.createAnswer();
+
       await peer.setLocalDescription(answer);
-      socket.emit("signal", { type: "answer", description: peer.localDescription });
+
+      socket.emit("signal", {
+        type: "answer",
+        description: peer.localDescription
+      });
+
     } else if (data.type === "answer") {
       await peer.setRemoteDescription(data.description);
-    } else if (data.type === "ice" && data.candidate) {
+
+    } else if (data.type === "ice") {
       await peer.addIceCandidate(data.candidate);
     }
-  } catch (e) { console.error("WebRTC signaling error:", e); }
+
+  } catch (error) {
+    console.error("Bağlantı hatası:", error);
+  }
 });
+
 socket.on("partner-left", () => {
   matched = false;
-  closePeer();
-  setChatEnabled(false);
-  setStatus("Karşı taraf sohbetten ayrıldı");
-  resetChat("Karşı taraf ayrıldı. Sonraki kişiyi arayabilirsin.");
-  startBtn.disabled = false;
-  startBtn.textContent = "🔎 Yeniden eşleş";
-});
-socket.on("chat-message", text => addMessage(text));
 
+  closePeer();
+  enableChat(false);
+
+  setStatus("Karşı taraf ayrıldı.");
+
+  resetChat("Karşı taraf sohbetten ayrıldı.");
+
+  startBtn.disabled = false;
+  startBtn.textContent = "Yeniden eşleş";
+});
+
+socket.on("chat-message", text => {
+  addMessage(text);
+});
+
+// Sohbeti başlat
 startBtn.addEventListener("click", startSearch);
+
+// Sonraki kişi
 nextBtn.addEventListener("click", () => {
   if (!localStream) return;
+
   closePeer();
+
   matched = false;
-  queued = true;
-  setChatEnabled(false);
+
+  enableChat(false);
+
   resetChat("Yeni biri aranıyor...");
-  setStatus("Yeni biri aranıyor");
+
+  setStatus("Yeni biri aranıyor...");
+
   startBtn.disabled = true;
-  startBtn.textContent = "⏳ Birisi bekleniyor...";
+  startBtn.textContent = "Birisi bekleniyor...";
+
   socket.emit("next-partner");
 });
+
+// Sohbeti bitir
 endBtn.addEventListener("click", () => {
   socket.emit("leave");
-  matched = queued = false;
+
+  matched = false;
+
   closePeer();
-  if (localStream) localStream.getTracks().forEach(t => t.stop());
+
+  if (localStream) {
+    localStream.getTracks().forEach(track => track.stop());
+  }
+
   localStream = null;
+
   localVideo.srcObject = null;
   localVideo.style.display = "none";
+
   localPlaceholder.style.display = "grid";
-  micBtn.disabled = cameraBtn.disabled = nextBtn.disabled = endBtn.disabled = true;
-  setChatEnabled(false);
+
+  micBtn.disabled = true;
+  cameraBtn.disabled = true;
+  nextBtn.disabled = true;
+  endBtn.disabled = true;
+
+  enableChat(false);
+
   startBtn.disabled = false;
-  startBtn.textContent = "📹 Görüntülü sohbete başla";
-  setStatus("Sohbet sona erdi");
-  resetChat("Sohbet sona erdi. İstersen yeniden başlayabilirsin.");
+  startBtn.textContent = "Görüntülü sohbete başla";
+
+  setStatus("Sohbet sona erdi.");
+
+  resetChat("Sohbet sona erdi.");
 });
+
+// Mikrofon
 micBtn.addEventListener("click", () => {
   if (!localStream) return;
+
   micOn = !micOn;
-  localStream.getAudioTracks().forEach(t => t.enabled = micOn);
+
+  localStream.getAudioTracks().forEach(track => {
+    track.enabled = micOn;
+  });
+
   micBtn.classList.toggle("active", !micOn);
-  micBtn.querySelector("small").textContent = micOn ? "Mikrofon" : "Sessiz";
+
+  micBtn.querySelector("small").textContent =
+    micOn ? "Mikrofon" : "Sessiz";
 });
+
+// Kamera
 cameraBtn.addEventListener("click", () => {
   if (!localStream) return;
+
   cameraOn = !cameraOn;
-  localStream.getVideoTracks().forEach(t => t.enabled = cameraOn);
+
+  localStream.getVideoTracks().forEach(track => {
+    track.enabled = cameraOn;
+  });
+
   cameraBtn.classList.toggle("active", !cameraOn);
-  cameraBtn.querySelector("small").textContent = cameraOn ? "Kamera" : "Kapalı";
+
+  cameraBtn.querySelector("small").textContent =
+    cameraOn ? "Kamera" : "Kapalı";
 });
-chatForm.addEventListener("submit", (event) => {
+
+// Mesaj gönderme
+chatForm.addEventListener("submit", event => {
   event.preventDefault();
+
   const text = messageInput.value.trim();
+
   if (!text || !matched) return;
+
   socket.emit("chat-message", text);
+
   addMessage(text, true);
+
   messageInput.value = "";
 });
+
+// Sayfadan çıkış
 window.addEventListener("beforeunload", () => {
   socket.emit("leave");
-  if (localStream) localStream.getTracks().forEach(t => t.stop());
+
+  if (localStream) {
+    localStream.getTracks().forEach(track => track.stop());
+  }
 });
